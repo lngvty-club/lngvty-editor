@@ -1,8 +1,10 @@
 # LNGVTY Editor
 
-Edit your reels with Claude, on your own Mac, for free.
+Edit your reels with Claude, on your own Mac.
 
-You drop in your footage and tell Claude what the video is about. Claude finds your best lines, cuts out the stumbles, adds captions and text in one of five styles, checks that nothing covers your face or falls outside Instagram's safe zone, and hands you three versions (A, B and C) with different hooks to test. Every tool runs on your Mac, so nothing gets uploaded and nothing asks for a subscription.
+You drop in your footage and tell Claude what the video is about. Claude finds your best lines, cuts out the stumbles, adds captions and text in one of five styles, checks that nothing covers your face or falls outside Instagram's safe zone, and hands you three versions (A, B and C) with different hooks to test. The editing tools are free and run on your Mac, and the only subscription you need is your Claude plan.
+
+Your video files stay on your Mac. To make its choices, Claude reads the transcript of what you said and looks at still frames from the video, so those do go to Claude, the same as anything you share in a chat.
 
 Built by LNGVTY for our Edit Your Videos with Claude workshop.
 
