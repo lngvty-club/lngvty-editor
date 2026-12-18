@@ -10,6 +10,7 @@ L = [dur(f"assets/c{i}.mp4") for i in range(len(clips))]; S = [0]
 for l in L: S.append(round(S[-1] + l, 3))
 D = S[-1]
 # ---- CHANGE THESE (only if the person asks for text) -----------------------------
+TITLE = []         # hook title, if your style has one: (["line one", "line two"], start, end)
 LINES = []     # (text, start, end), never inside the first 3s
 BEHIND = []    # (clip number, "WORD", baseline y, start, end)
 # -----------------------------------------------------------------------------
@@ -21,5 +22,6 @@ for t, a, b in LINES:
     assert a >= 3, "no text in the first 3 seconds"
     r.line(t, a, b); r.h[-1] = r.h[-1].replace("z-index:9", "z-index:900")
 for k, w, base, a, b in BEHIND: r.behind(w, base, a, b, z=3 + k * 10)
+for t, a, b in TITLE: r.title(t, a, b)
 r.page()
 print(f"mini doc {D:.2f}s, {len(L)} clips. Now: lngvty check, then lngvty render A")

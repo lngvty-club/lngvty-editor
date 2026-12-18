@@ -5,9 +5,31 @@ take.mp4 > behind (photos, citation card, one giant word) > me.webm (cutout of t
 Captions: lowercase, no punctuation, 2-4 words, one line. Title: two lines on the chest, only during the hook.
 Photos: real ones of the speaker, square, behind the head, swapped on the exact word. Three-up strip on the hook."""
 import html, os
+import look
 E = html.escape
 def write(project, dur, title, strips, photos, cards, big, broll, captions, gap=None, tail=0, extra=(), end_title=None, me_h=960, css="", title_y=(1064, 1140), cap_y=1240, W=1080, H=1920):
-    b = []; n = [0]
+    b = []; n = [0]; js = []
+    # a look.json (a style built from example videos) restyles the captions, title and giant word. Without one, this is the classic look.
+    home = os.path.join(os.environ.get("LNGVTY_HOME", os.path.expanduser("~/LNGVTY-Editor")), "fonts"); CP, TP, BP = look.part("caption"), look.part("title"), look.part("big_word")
+    cf, cface, cfile, cw = look.font("caption", f"{home}/serif.ttf", 400); tf, tface, tfile, tw = look.font("title", f"{home}/serif.ttf", 400); bf, bface, _, _ = look.font("big_word", f"{home}/serif.ttf", 400)
+    css += "\n".join(x for x in (cface, tface, bface) if x)
+    if CP: cap_y = CP.get("y", cap_y)
+    tpx = TP.get("px", 82)
+    if TP and title[0]:
+        tpx = min(look.fit(look.case(l, TP.get("case")), tfile, tpx, tw, 810 - (int(tpx * .68) if TP.get("box") else 0), TP.get("tracking", "0em")) for l in title[0])
+        y0 = TP.get("y", title_y[0]); title_y = tuple(int(y0 + i * tpx * (1.5 if TP.get("box") else 1.16)) for i in range(max(len(title[0]), 2)))
+    tstyle = lambda l: (f'<span style="{look.box_css(TP, tpx)}">{E(look.case(l, TP.get("case")))}</span>' if TP.get("box") else E(look.case(l, TP.get("case"))))
+    tcss = f"{tf}font-size:{tpx}px;{look.text_css(TP, tpx)}" if TP else ""
+    def caption(t, a0, a1):
+        if not CP: return E(t), ""
+        t = look.case(t, CP.get("case")); px = CP.get("px", 58); two = CP.get("lines", 1) == 2
+        if not two: px = look.fit(t, cfile, px, cw, 810 - (int(px * .68) if CP.get("box") else 0), CP.get("tracking", "0em"))
+        x = E(t)
+        if CP.get("highlight"):
+            toks = t.split(); k = f"c{len(js)}"; W_ = look.said(a0, a1); at_ = [max(a0, w["s"]) for w in W_] if len(W_) == len(toks) else [a0 + (a1 - a0) * j / len(toks) for j in range(len(toks))]
+            x = " ".join(f'<span id="{k}_{j}">{E(w)}</span>' for j, w in enumerate(toks)); js.append("".join(f'tl.set("#{k}_{j}",{{color:"{CP["highlight"]}"}},{q:.3f});' + (f'tl.set("#{k}_{j}",{{color:"{CP.get("color", "#fff")}"}},{at_[j+1]:.3f});' if j + 1 < len(toks) else "") for j, q in enumerate(at_)))
+        if CP.get("box"): x = f'<span style="{look.box_css(CP, px)}">{x}</span>'
+        return x, f"{cf}font-size:{px}px;{look.text_css(CP, px)}" + ("white-space:normal;text-wrap:balance;line-height:1.14;" if two else "")
     def at(cls, inner, a, z, track, style="", tag="div", extra=""):
         a = (a[0], a[1] - .005)  # end just before the next frame, or ms rounding shows two captions at once for a frame
         n[0] += 1
@@ -30,15 +52,16 @@ def write(project, dur, title, strips, photos, cards, big, broll, captions, gap=
         r2 = f'<text x="60" y="172">{E(l2)}</text><path d="M60 202H540"/>'
         r3 = f'<path class="d" d="M540 92V250M820 92V250"/><path class="g" d="M540 226H820"/><text class="gw" x="680" y="292" text-anchor="middle">{E(g)}</text>'
         for body, a, z in ((r1, t1, t2), (r1 + r2, t2, t3), (r1 + r2 + r3, t3, te)): at("card gap", f'<svg viewBox="0 0 880 500">{body}</svg>', (a, z), 2, 2)
-    for w, px, y, a0, a1 in big: at("big", E(w), (a0, a1), 2, 2, f"font-size:{px}px;top:{y}px", extra="data-layout-allow-occlusion")
+    for w, px, y, a0, a1 in big: at("big", E(look.case(w, BP.get("case"))), (a0, a1), 2, 2, f"font-size:{px}px;top:{y}px;{bf}" + (f"color:{BP['color']}" if BP.get("color") else ""), extra="data-layout-allow-occlusion")
     for f, a0, a1 in broll:
         if f.endswith(".jpg"): at("full", f"assets/{f}", (a0, a1), 4, 6, "", "img"); continue
         at("full", "", (a0, a1), 4, 6, tag="video", extra=f'src="assets/{f}" muted playsinline')
     for x in extra: at(*x)
     if end_title:
         for i, l in enumerate(end_title[0]): at("title t2" if i else "title", E(l), (end_title[1], end_title[2]), 5, 7 + i, f"top:{title_y[i]}px")
-    for i, l in enumerate(title[0]): at("title", E(l), (title[1], title[2]), 5, 7 + i, f"top:{title_y[i]}px")
-    for t, a0, a1 in captions: at("cap", E(t), (a0, a1), 5, 9, f"top:{cap_y}px")
+    for i, l in enumerate(title[0]): at("title", tstyle(l), (title[1], title[2]), 5, 7 + i, f"top:{title_y[i]}px;{tcss}")
+    for t, a0, a1 in captions:
+        x, cs = caption(t, a0, a1); at("cap", x, (a0, a1), 5, 9, f"top:{cap_y}px;{cs}")
     open(os.path.join(project, "index.html"), "w").write(f'''<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width={W}, height={H}"/>
 <script src="assets/gsap.min.js"></script><style>
 @font-face{{font-family:"Ed";src:url("assets/serif.ttf")}}
@@ -57,4 +80,4 @@ def write(project, dur, title, strips, photos, cards, big, broll, captions, gap=
 <video id="take" class="clip" src="assets/take.mp4" data-start="0" data-duration="{dur:.3f}" data-track-index="0" data-has-audio="true" playsinline></video>
 <video id="me" class="clip" src="assets/me.webm" data-start="0" data-duration="{dur:.3f}" data-track-index="1" data-layout-allow-occlusion muted playsinline></video>
 {chr(10).join(x for _, x in sorted(b, key=lambda q: q[0]))}
-</div><script>window.__timelines=window.__timelines||{{}};const tl=gsap.timeline({{paused:true}});window.__timelines["main"]=tl;tl.seek(0);</script></body></html>''')
+</div><script>window.__timelines=window.__timelines||{{}};const tl=gsap.timeline({{paused:true}});window.__timelines["main"]=tl;{"".join(js)}tl.seek(0);</script></body></html>''')

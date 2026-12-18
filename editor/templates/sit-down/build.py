@@ -19,7 +19,7 @@ BROLL = []    # one or two full-screen real clips with captions still running: (
 CAPS = []     # your captions: (text, start, end). Leave empty for automatic captions, then fix them by hand.
 # -----------------------------------------------------------------------------
 
-caps = CAPS or chunks(W, 4, end=D)
+caps = CAPS or chunks(W, end=D)
 for _, _, _, a, b in BIG:   # caption off while the big word is up
     caps = [(t, s, (a if s < a < e else e)) for t, s, e in caps if not (a <= s < b)]
 write(".", D, (TITLE, 0, HOOK_END), STRIPS, PHOTOS, CARDS, BIG, BROLL, caps, me_h=960)

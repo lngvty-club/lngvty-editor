@@ -22,6 +22,15 @@ for s in sit-down walk-talk montage screen-demo mini-doc; do
   "$B" check >"$W/check-$s.txt" 2>&1 || { echo "check found problems:"; tail -20 "$W/check-$s.txt"; }
   grep -qiE "error" "$W/check-$s.txt" && grep -iE "error" "$W/check-$s.txt" | head -5 || echo "check ok"
 done
+step "your own style, from an example video"
+export LNGVTY_REAL_STYLES="$HOME/LNGVTY-Editor/my-styles"; N="selftest-$$"; trap 'rm -rf "$W" "$LNGVTY_REAL_STYLES/$N"' EXIT
+"$B" study $N "$W/clip1.mov" "$W/clip2.mov" | head -2
+"$B" style $N --from montage >/dev/null
+printf '{"caption":{"font":"Helvetica Neue","weight":700,"box":"#FFFFFF","color":"#111111","shadow":false},"title":{"font":"Georgia"},"cuts":{"transition":"cut"},"grade":{"warmth":0.03}}' > "$LNGVTY_REAL_STYLES/$N/look.json"
+"$B" new $N t-own >/dev/null; cd "$LNGVTY_PROJECTS/t-own"; cp "$W"/clip*.mov src/
+"$B" py prep.py A >/dev/null; sed -i '' -e 's/^LINES = \[\]/LINES = [("this is my own style", 3.4, 5.5)]/' build.py; "$B" py build.py A
+"$B" check >"$W/check-own.txt" 2>&1 || { tail -20 "$W/check-own.txt"; exit 1; }
+"$B" snap 4 >/dev/null && [ -n "$(find snaps -name '*.png')" ] && echo "style ok"
 step "render sit-down and montage"
 for s in sit-down montage; do cd "$LNGVTY_PROJECTS/t-$s"; "$B" render A >/dev/null 2>&1; ls -la out/A.mp4 >/dev/null && echo "$s rendered ($(ffprobe -v error -show_entries format=duration -of csv=p=0 out/A.mp4)s)"; done
 step "clean export"

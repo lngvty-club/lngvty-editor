@@ -14,8 +14,13 @@ case "$cmd" in
 help|-h|--help) cat <<'H'
 LNGVTY Editor
 
-  lngvty new <style> <name>         start a project in ~/LNGVTY-Editor/projects/<name>
-                                    styles: sit-down  walk-talk  montage  screen-demo  mini-doc
+  lngvty study <style> <video...>   learn from example videos (screen recordings). Pictures and numbers land in my-styles/<style>/inspo
+  lngvty style <style> --from <base>  make your own style in ~/LNGVTY-Editor/my-styles/<style>, starting from one of the five
+  lngvty styles                     list the five styles and your own
+  lngvty fonts [search]             list the fonts on this Mac that your style can use
+  lngvty new <style> <name>         start a project in ~/LNGVTY-Editor/projects/<name>, using one of yours or one of these:
+                                    sit-down  walk-talk  montage  screen-demo  mini-doc
+  lngvty snap <times> [dir]         still frames of the project, e.g. lngvty snap 1,4.5,9 (quick look before rendering)
   lngvty transcribe <file> [model]  word timestamps -> <file>.words.json/.txt (small.en default, medium.en for tricky takes)
   lngvty pauses <file>              list silences (where the natural cut points are)
   lngvty isolate <file> <out.wav>   clean the voice (removes room noise and echo), keeps the timing
@@ -34,15 +39,30 @@ H
 ;;
 new)
   style="$1"; name="$2"; { [ -z "$style" ] || [ -z "$name" ]; } && { echo "usage: lngvty new <style> <name>"; exit 1; }
-  [ -d "$LNGVTY_HOME/templates/$style" ] || { echo "unknown style '$style'. Pick one of: $STYLES"; exit 1; }
+  T="$LNGVTY_HOME/my-styles/$style"; [ -f "$T/build.py" ] || T="$LNGVTY_HOME/templates/$style"
+  [ -f "$T/build.py" ] || { echo "unknown style '$style'. Run: lngvty styles"; exit 1; }
   P="${LNGVTY_PROJECTS:-$LNGVTY_HOME/projects}/$name"; [ -e "$P" ] && { echo "$P already exists"; exit 1; }
-  mkdir -p "$P"/{assets/p,src,work,fr,out}; cp -R "$LNGVTY_HOME/templates/$style/." "$P/"
+  mkdir -p "$P"/{assets/p,src,work,fr,out}; for f in prep.py build.py look.json STYLE.md; do [ -f "$T/$f" ] && cp "$T/$f" "$P/"; done
   cp "$LNGVTY_HOME"/fonts/*.ttf "$LNGVTY_HOME/js/gsap.min.js" "$P/assets/"
   cp "$LNGVTY_HOME/engine.json" "$P/hyperframes.json"   # the renderer reads its settings from this file name
   printf '{"id":"%s","name":"%s","createdAt":"%s"}\n' "$name" "$name" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$P/meta.json"
   printf '{"name":"%s","private":true,"type":"module"}\n' "$name" > "$P/package.json"
   printf '# %s edit log\n\n| Date | Version | What changed | Who decided |\n|---|---|---|---|\n' "$name" > "$P/EDIT-LOG.md"
   echo "$P  (put your footage in $P/src)";;
+study) "$PY" "$LNGVTY_HOME/lib/study.py" "$@";;
+fonts) "$PY" "$LNGVTY_HOME/lib/look.py" "$@";;
+styles)
+  echo "Built in:  $STYLES"; echo "Yours:"; n=0
+  for d in "$LNGVTY_HOME"/my-styles/*/; do [ -f "$d/build.py" ] && { echo "  $(basename "$d")"; n=1; }; done; [ $n = 1 ] || echo "  none yet. Screen record a few videos you love and ask Claude to build your style from them.";;
+style)
+  name="$1"; base="$3"; { [ -n "$name" ] && [ "$2" = "--from" ] && [ -n "$base" ]; } || { echo "usage: lngvty style <name> --from <sit-down|walk-talk|montage|screen-demo|mini-doc>"; exit 1; }
+  [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || { echo "Use a simple name: letters, numbers and dashes, like soft-luxury"; exit 1; }
+  [ -d "$LNGVTY_HOME/templates/$name" ] && { echo "'$name' is one of the built-in styles. Pick another name."; exit 1; }
+  [ -f "$LNGVTY_HOME/templates/$base/build.py" ] || { echo "unknown base '$base'. Pick one of: $STYLES"; exit 1; }
+  M="$LNGVTY_HOME/my-styles/$name"; [ -f "$M/build.py" ] && { echo "$M already exists. Edit its look.json and STYLE.md, or pick another name."; exit 1; }
+  mkdir -p "$M"; cp "$LNGVTY_HOME/templates/$base/"*.py "$M/"; cp "$LNGVTY_HOME/templates/my-style/look.json" "$M/"
+  sed -e "s/@NAME@/$name/g" -e "s/@BASE@/$base/g" "$LNGVTY_HOME/templates/my-style/STYLE.md" > "$M/STYLE.md"
+  echo "$M  (fill in look.json and STYLE.md)";;
 transcribe) "$PY" "$LNGVTY_HOME/lib/transcribe.py" "$@";;
 pauses) ffmpeg -nostdin -hide_banner -i "$1" -af silencedetect=n=-35dB:d=0.6 -f null - 2>&1 | grep -oE "silence_(start|end): [0-9.]+" | paste - - | awk '{printf "pause %7.2f -> %7.2f  (%.2fs)\n",$2,$4,$4-$2}';;
 isolate)
@@ -59,6 +79,7 @@ sheet)
 check) engine check "$@";;
 render) name="${1:-draft}"; shift || true; mkdir -p out; engine render -o "out/$name.mp4" --quality high "$@";;
 preview) engine preview "$@";;
+snap) t="${1:?usage: lngvty snap 1,4.5,9 [dir]}"; o="${2:-snaps}"; engine snapshot --at "$t" --no-end -o "$o" >/dev/null || { echo "couldn't make stills. Run lngvty check"; exit 1; }; echo "stills -> $o"; ls "$o";;
 clean)
   in="$1"; out="$2"; [ -z "$out" ] && { echo "usage: lngvty clean <in.mp4> <out.mp4>"; exit 1; }
   ffmpeg -nostdin -v error -y -i "$in" -map 0:v -map "0:a?" -c:v copy -c:a aac_at -b:a 256k -bsf:v filter_units=remove_types=6 -map_metadata -1 -map_chapters -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact -movflags +faststart "$out"
@@ -67,7 +88,7 @@ doctor)
   ok=1; chk(){ if eval "$2" >/dev/null 2>&1; then echo "  ok   $1"; else echo "  MISSING  $1"; ok=0; fi; }
   chk "ffmpeg" "command -v ffmpeg"; chk "ffmpeg vp9 (cutouts)" "ffmpeg -hide_banner -encoders | grep -q libvpx-vp9"
   chk "node" "command -v node"; chk "renderer" "test -x '$ENGINE'"; chk "Python + whisper" "'$PY' -c 'import whisper,cv2,PIL,numpy'"
-  chk "voice cleaner" "'$PY' -c 'import df'"; chk "mask tool" "test -x '$LNGVTY_HOME/bin/mask_frames'"
+  chk "voice cleaner" "'$PY' -c 'import df'"; chk "font reader" "'$PY' -c 'import fontTools'"; chk "mask tool" "test -x '$LNGVTY_HOME/bin/mask_frames'"
   chk "fonts" "test -f '$LNGVTY_HOME/fonts/serif.ttf' -a -f '$LNGVTY_HOME/fonts/SFNS.ttf' -a -f '$LNGVTY_HOME/fonts/PlayfairDisplay.ttf'"
   chk "Claude skill" "test -f '$HOME/.claude/skills/lngvty-editor/SKILL.md'"
   [ $ok = 1 ] && echo "All set." || { echo "Something is missing. Run install.sh again."; exit 1; };;

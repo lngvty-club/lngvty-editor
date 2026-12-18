@@ -1,6 +1,7 @@
 """Fun styles (walk and talk, clip montage, screen demo, mini documentary): white SF captions with New York italic key words, one big Playfair word behind the person (cream, or wine on light walls), cutouts, one animation at a time. No pink.
 Build a list of parts, then page(). Times in seconds. Text stays inside x 65-1011, y 269-1248."""
-import html, json
+import html, json, os
+import look
 CREAM, WINE = "#F6EFE2", "#5A1A2B"  # the LNGVTY palette: white, cream and deep wine (classy, no pink)
 PINK, HOT, PLUM, BUTTER = CREAM, WINE, WINE, CREAM
 E = html.escape
@@ -49,23 +50,71 @@ tl.set({{}},{{}},{s.dur:.3f});tl.seek(0);</script></body></html>''')
 
 # TIDY RULE (scattered layouts look messy): one caption line, always centred at CAP_Y,
 # at most one giant word behind the speaker, one animation at a time. No scattered words.
+# If the project has a look.json (a style built from example videos), captions, titles and big words follow it.
 CAP_Y = 1150
-def line(s, parts, a, b, color=None, y=CAP_Y, px=74):
-    """parts: 'plain words *key words*'. Key words are white New York italic, the rest white SF. Pink is only for the giant word. Never repeat the giant word in the line: it finishes the sentence."""
-    out = "".join(f'<span class="key">{E(p)}</span>' if k % 2 else E(p) for k, p in enumerate(parts.split("*")))
-    i = s.el(out, a, b, 9, f"left:65px;width:946px;text-align:center;top:{y}px;font-size:{px}px;{'color:'+color if color else ''}", "w white ln" + (" flat" if color else ""))
-    s.js.append(f'tl.fromTo("#{i}i",{{y:16,scale:.96}},{{y:0,scale:1,duration:.14,ease:"power2.out"}},{a:.3f});'); return i
+FONTS = os.path.join(os.environ.get("LNGVTY_HOME", os.path.expanduser("~/LNGVTY-Editor")), "fonts")
+CSS = []
+def line(s, parts, a, b, color=None, y=None, px=None):
+    """parts: 'plain words *key words*'. Key words are italic (or the look's key color). Never repeat the giant word in the line: it finishes the sentence.
+    y and px given here win over the look (the screen demo needs its captions under the panel)."""
+    C = look.part("caption"); fam, face, file, wt = look.font("caption", f"{FONTS}/serif.ttf", 400)
+    if face and face not in CSS: CSS.append(face)
+    px = px or C.get("px", 74); y = y or C.get("y", CAP_Y); two = C.get("lines", 1) == 2
+    parts = look.case(parts, C.get("case")); color = color or None
+    if C and not two: px = look.fit(parts.replace("*", ""), file, px, wt, 946 - (int(px * .68) if C.get("box") else 0), C.get("tracking", "0em"))
+    P = {**C, **({"color": color} if color else {})}; hl = C.get("highlight") if not color else None
+    ks = f"color:{C['key_color']};" + ("font-style:normal" if C.get("font") else "") if C.get("key_color") else ""
+    plain = parts.replace("*", "").split(); W = look.said(a, b) if hl else []; k = 0; out = ""
+    for q, p in enumerate(parts.split("*")):
+        if hl:
+            bits = []
+            for tok in p.split(): bits.append(f'<span class="hw" data-k="{k}">{E(tok)}</span>'); k += 1
+            txt = (" " if p[:1] == " " else "") + " ".join(bits) + (" " if p[-1:] == " " and bits else "")
+        else: txt = E(p)
+        out += f'<span class="key" style="{ks}">{txt}</span>' if q % 2 else txt
+    wrap = "white-space:normal;text-wrap:balance;line-height:1.14;" if two else ""
+    inner = f'<span style="{look.box_css(C, px)}">{out}</span>' if C.get("box") else out
+    i = s.el(inner, a, b, 9, f"left:65px;width:946px;text-align:center;top:{y}px;font-size:{px}px;{'color:'+color if color else ''}", "w white ln" + (" flat" if color else ""))
+    if C: s.h[-1] = s.h[-1].replace('class="in"', f'class="in" style="{fam}{look.text_css(P, px)}{wrap}"', 1)
+    m = C.get("motion", "rise")
+    if m == "rise": s.js.append(f'tl.fromTo("#{i}i",{{y:16,scale:.96}},{{y:0,scale:1,duration:.14,ease:"power2.out"}},{a:.3f});')
+    elif m == "pop": s.js.append(f'tl.fromTo("#{i}i",{{scale:.7}},{{scale:1,duration:.16,ease:"back.out(2)"}},{a:.3f});')
+    if hl and k:
+        at = [max(a, w["s"]) for w in W] if len(W) == k else [a + (b - a) * j / k for j in range(k)]
+        base = C.get("color", "#fff")
+        for j, t0 in enumerate(at):
+            s.js.append(f'tl.set(\'#{i} [data-k="{j}"]\',{{color:"{hl}"}},{t0:.3f});')
+            if j + 1 < k: s.js.append(f'tl.set(\'#{i} [data-k="{j}"]\',{{color:"{base}"}},{at[j + 1]:.3f});')
+    return i
 Reel.line = line
+def title(s, lines, a, b, z=901):
+    """The hook title: one or more lines that stay up together. Looks set its font, size, color, box and height on screen."""
+    P = {"px": 82, "y": 420, "color": "#fff", **look.part("title")}; fam, face, file, wt = look.font("title", f"{FONTS}/PlayfairDisplay.ttf", 700)
+    if face and face not in CSS: CSS.append(face)
+    fam = fam or f"font-family:PF;font-weight:{wt};"; L = [look.case(x, P.get("case")) for x in ([lines] if isinstance(lines, str) else lines)]
+    px = min(look.fit(x, file, P["px"], wt, 900 - (int(P["px"] * .68) if P.get("box") else 0), P.get("tracking", "0em")) for x in L)
+    gap = int(px * .12) if P.get("box") else 0
+    body = "".join(f'<div style="line-height:1.16;margin-bottom:{gap}px"><span style="{look.box_css(P, px)}">{E(x)}</span></div>' for x in L)
+    i = s.el(body, a, b, z, f"left:65px;width:946px;text-align:center;top:{P['y']}px;font-size:{px}px", "w white")
+    s.h[-1] = s.h[-1].replace('class="in"', f'class="in" style="{fam}{look.text_css(P, px)}"', 1); return i
+Reel.title = title
 _page = Reel.page
 def page(s, path="index.html"):
     _page(s, path); t = open(path).read()
-    t = t.replace("</style>", f".key{{font-style:italic}} .flat .in{{text-shadow:none}} .flat .key{{color:{HOT}}}\n</style>", 1); open(path, "w").write(t)
+    t = t.replace("</style>", f".key{{font-style:italic}} .flat .in{{text-shadow:none}} .flat .key{{color:{HOT}}}\n{chr(10).join(CSS)}\n</style>", 1); open(path, "w").write(t)
 Reel.page = page
 
-def behind(s, t, base, a, b, color=CREAM, z=3, w=930, dx=0):
+def behind(s, t, base, a, b, color=None, z=3, w=930, dx=0):
     """Big serif word behind the speaker, fitted to w px wide, sitting on baseline `base`. It finishes the sentence in the caption."""
-    from PIL import ImageFont; import os
-    f=ImageFont.truetype(os.path.join(os.environ.get("LNGVTY_HOME", os.path.expanduser("~/LNGVTY-Editor")), "fonts", "PlayfairDisplay.ttf"),200); f.set_variation_by_axes([800])
-    px=min(400,int(200*w/f.getlength(t,features=["lnum"] if any(c.isdigit() for c in t) and __import__('PIL.features').features.check('raqm') else None))); i=s.el(E(t),a,b,z,f"left:{dx}px;top:{int(base-.9155*px)}px;width:1080px;text-align:center;font-size:{px}px;color:{color}","giant",True)
+    from PIL import ImageFont
+    P = look.part("big_word"); fam, face, file, wt = look.font("big_word", f"{FONTS}/PlayfairDisplay.ttf", 800)
+    if face and face not in CSS: CSS.append(face)
+    t = look.case(t, P.get("case")); color = color or P.get("color") or CREAM; f = ImageFont.truetype(file, 200)
+    try: f.set_variation_by_axes([wt])
+    except Exception: pass
+    px = min(400, int(200 * w / f.getlength(t, features=["lnum"] if any(c.isdigit() for c in t) and __import__('PIL.features').features.check('raqm') else None)))
+    # where the baseline falls in a line box of height 1: the font's own ascent and descent
+    asc, desc = f.getmetrics(); up = .9155 if not fam else .5 + (asc - desc) / 400
+    i = s.el(E(t), a, b, z, f"left:{dx}px;top:{int(base - up * px)}px;width:1080px;text-align:center;font-size:{px}px;color:{color};{fam}", "giant", True)
     s.js.append(f'tl.fromTo("#{i}i",{{y:{int(px*.55)},opacity:0}},{{y:0,opacity:1,duration:.26,ease:"back.out(1.3)"}},{a:.3f});'); return i
 Reel.behind = behind

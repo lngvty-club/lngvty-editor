@@ -2,9 +2,9 @@
 
 Edit your reels with Claude, on your own Mac.
 
-You drop in your footage and tell Claude what the video is about. Claude finds your best lines, cuts out the stumbles, adds captions and text in one of five styles, checks that nothing covers your face or falls outside Instagram's safe zone, and hands you three versions (A, B and C) with different hooks to test. The editing tools are free and run on your Mac, and the only subscription you need is your Claude plan.
+You show Claude a few videos you love, and it builds an editing style of your own from them. Then you drop in your footage and say what it's about. Claude finds your best lines, cuts out the stumbles, adds captions and text in your style (or one of our five), checks that nothing covers your face or falls outside Instagram's safe zone, and hands you three versions (A, B and C) with different hooks to test. The editing tools are free and run on your Mac, and the only subscription you need is your Claude plan.
 
-Your video files stay on your Mac. To make its choices, Claude reads the transcript of what you said and looks at still frames from the video, so those do go to Claude, the same as anything you share in a chat.
+Your video files stay on your Mac. To make its choices, Claude reads the transcript of what you said and looks at still frames from your footage and your example videos, so those do go to Claude, the same as anything you share in a chat.
 
 Built by LNGVTY for our Edit Your Videos with Claude workshop.
 
@@ -28,12 +28,23 @@ Open the Claude desktop app, go to the **Code** tab, start a session in any fold
 2. Double-click **INSTALL.command**. If your Mac says it can't be opened, right-click it, choose **Open**, then **Open** again.
 3. Let it run. It installs ffmpeg, Node, the Python tools, the captioning model and the renderer, then makes two tiny test videos. When you see **SELF TEST PASSED**, you're done.
 
+## Build your editor from videos you love
+
+1. **Find your inspo.** Pick 3 to 5 reels that share a feel, filmed in a way you could film too.
+2. **Screen record each one** on your phone, start to finish, with the sound on. One recording per video.
+3. **AirDrop them to your Mac.** They land in Downloads.
+4. **Tell Claude**, in the Code tab:
+   > Build my editor with the LNGVTY Editor. My example videos are the screen recordings in my Downloads folder. Study them, tell me what you see, and ask me what I love about each one.
+5. Claude tells you what it saw and waits for your yes. Then it builds your style and shows you how it looks on your own video.
+
+Your style is saved in `~/LNGVTY-Editor/my-styles/`. Borrow the pacing, the layout and the look. The footage, words and music in your videos are always your own.
+
 ## Edit your first video
 
 1. Open the Claude desktop app, go to the **Code** tab and start a session.
 2. Tell Claude what you have, for example:
-   > Edit my video with the LNGVTY Editor. It's a sit-down take, the file is in Downloads/IMG_1234.MOV. It's about why I started my business.
-3. Claude picks the style, finds your best lines and shows you the list before it builds anything. Say yes or change it.
+   > Edit my video with the LNGVTY Editor, in my style. The file is in Downloads/IMG_1234.MOV. It's about why I started my business.
+3. Claude uses your style if you have one, or picks from our five, finds your best lines and shows you the list before it builds anything. Say yes or change it.
 4. Claude builds hooks A, B and C, checks them, and puts three `_clean-metadata.mp4` files on your Desktop.
 5. Give Claude your notes in the same session. It changes the cut and writes down what changed.
 
@@ -41,7 +52,7 @@ Your projects live in `~/LNGVTY-Editor/projects/`, and each one keeps its own `E
 
 ## The five styles
 
-Pick by how the video was filmed.
+Every style you build starts from one of these, and you can use them as they are. Pick by how the video was filmed.
 
 | Filmed as | Style |
 |---|---|

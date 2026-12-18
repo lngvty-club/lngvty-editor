@@ -2,6 +2,8 @@
 
 These are the defaults every LNGVTY Editor video follows. The person's own rules in `~/LNGVTY-Editor/my-rules.md` win over these, and so does anything they ask for in the session.
 
+**When the person has their own style** (built from example videos, in `~/LNGVTY-Editor/my-styles/`), that style wins on look and pacing: fonts, colors, caption placement, title in the opening, shot length, transitions. These rules still hold in every style: text off faces and inside the safe area, only their own footage and true words, no line said twice, A/B/C hooks, and clean files at the end.
+
 ## Opening
 
 - **3-second opening with no text.** Every reel starts with at least 3 seconds of the single most captivating moment in the footage, with no text on it, so a song can carry it. Hook text starts after it.

@@ -5,8 +5,10 @@
 ## 1. Start the project
 
 ```
-lngvty new sit-down my-first-reel
+lngvty new sit-down my-first-reel      # or your own style: lngvty new soft-luxury my-first-reel
 ```
+The project gets its own copy of the style's `look.json`. Captions, titles, big words and color follow it.
+
 Copy the footage into `projects/my-first-reel/src/`. For sit-down, walk-talk and screen-demo, name the talking take `src/take.mov` (or change `SRC` in prep.py). For screen-demo, the recording is `src/screen.mov`. For montage and mini-doc, put every clip in `src/` and list them in `CLIPS`.
 
 Photos for the sit-down style go in `assets/p/` as JPGs, cropped square (any size; they're shown at 360 or 600px). Name them simply: `dinner.jpg`, `stage.jpg`.
@@ -47,7 +49,7 @@ Two kinds of warning are expected and can be left alone:
 - `line_unread` on word-by-word captions. Captions follow the speech, so some are short. Only fix one that flashes for under about 0.3s (merge it with its neighbor).
 - In the sit-down style, the bottom-edge safe-zone warning on captions at y 1240 and the TikTok right-edge warning on the title. That placement matches the reference reel the style is built from.
 
-To look while you work: `lngvty preview` opens a live preview in the browser.
+To look while you work: `lngvty snap 1,4,8` saves still frames at those seconds (fast), and `lngvty preview` opens a live preview in the browser.
 
 ## 5. Render and look
 

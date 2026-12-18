@@ -4,6 +4,7 @@ segments.json: [[start, end], ...] in seconds of the SOURCE. Times snap to whole
 --audio: use a cleaned voice track (from `lngvty isolate`) instead of the camera audio. Same timing as the source.
 Output: 1080x1920, 30 fps, H.264 + AAC, loudness -14 LUFS (Instagram level), no metadata."""
 import json, subprocess as sp, sys
+import look
 a = sys.argv[1:]; src, segf, out = a[:3]
 opt = lambda k, d=None: a[a.index(k) + 1] if k in a else d
 S = [(round(x * 30) / 30, round(y * 30) / 30) for x, y in json.load(open(segf))]
@@ -11,6 +12,7 @@ GR = {"sitdown": "eq=contrast=1.05:brightness=0.006:saturation=0.97,colorbalance
       "walk": "eq=contrast=1.04:saturation=1.05",
       "doc": "eq=saturation=.9:contrast=1.04:gamma=1.04,colorbalance=rs=.02:bs=-.025:rh=.02:bh=-.03,unsharp=5:5:.3",
       "none": "null"}[opt("--grade", "none")]
+GR = look.grade() or GR   # a look.json with a grade wins
 ai = "1" if opt("--audio") else "0"
 fc = ""
 for i, (x, y) in enumerate(S):

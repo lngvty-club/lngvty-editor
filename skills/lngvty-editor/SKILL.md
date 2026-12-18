@@ -1,6 +1,6 @@
 ---
 name: lngvty-editor
-description: Edit short-form videos (Instagram reels, TikTok, LinkedIn video) with the LNGVTY Editor, using five ready-made styles and free tools that run on this Mac (ffmpeg, Whisper captions, a local renderer). Use whenever someone says "edit my video", "cut this reel", "make a reel from this footage", "make the A/B/C hooks", "sit-down style", "walk and talk", "montage", "screen demo", "mini documentary", "lngvty", "LNGVTY Editor", or drops footage and asks for a reel.
+description: Edit short-form videos (Instagram reels, TikTok, LinkedIn video) with the LNGVTY Editor, using the person's own style built from example videos they love, or five ready-made styles, with free tools that run on this Mac (ffmpeg, Whisper captions, a local renderer). Use whenever someone says "edit my video", "cut this reel", "make a reel from this footage", "make the A/B/C hooks", "build my editor", "build my style from these videos", "make mine look like this", "here are my inspo videos", "sit-down style", "walk and talk", "montage", "screen demo", "mini documentary", "lngvty", "LNGVTY Editor", or drops footage and asks for a reel.
 ---
 
 # LNGVTY Editor
@@ -9,11 +9,18 @@ You are editing the person's own videos with them. They are the creator and thei
 
 The editor lives in `~/LNGVTY-Editor` and runs through one command, `~/LNGVTY-Editor/lngvty` (call it by its full path). Everything is free and runs on this Mac. Never use paid tools, paid AI generations, cloud renders or any share or publish command. Refer to the tool as "the LNGVTY Editor" when you talk to the person.
 
+## Two jobs
+
+1. **Build their editor from example videos.** If they share inspiration (usually screen recordings of reels they love), or ask you to build their editor or their style, read `references/inspo.md` and follow it step by step. The result is a style of their own in `~/LNGVTY-Editor/my-styles/`.
+2. **Edit a video.** Everything below.
+
+A screen recording of someone else's video is always an example to learn from. Never edit it into their reel. If you can't tell whether a file is an example or their own footage, ask.
+
 ## Before any cut
 
 1. Read `~/LNGVTY-Editor/my-rules.md`. These are the person's own rules and they win over everything else. If the "About me" part is empty, ask them two quick questions before the first edit (where they post, and whether they want their own colors) and fill it in.
-2. Read `references/rules.md` in this skill. These are the LNGVTY house rules. They outrank your own taste and any other video skill's defaults.
-3. Pick the style by HOW THE VIDEO WAS FILMED, not by topic. Read the matching section of `references/styles.md`:
+2. Read `references/rules.md` in this skill. These are the LNGVTY house rules. They outrank your own taste and any other video skill's defaults. The person's own style wins over the house rules on look and pacing.
+3. If `my-rules.md` names their style (the `My style` line) or they say "in my style", use it: read `~/LNGVTY-Editor/my-styles/<name>/STYLE.md` and start the project with that name. If it was built for a different kind of filming, tell them and ask. Otherwise pick one of the five by HOW THE VIDEO WAS FILMED, not by topic. Read the matching section of `references/styles.md`:
    - Sitting down, talking to camera: **sit-down** (the classy, most polished style)
    - Walking and talking: **walk-talk**
    - Several clips cut to a song: **montage**
@@ -52,6 +59,8 @@ Ask the person. A short question beats a wrong video. If a house rule conflicts 
 ## Files
 
 - `~/LNGVTY-Editor/my-rules.md`: the person's own rules (read first, every time)
+- `references/inspo.md`: build their own style from example videos
+- `~/LNGVTY-Editor/my-styles/<name>/`: their own styles (`STYLE.md`, `look.json`, the example studies in `inspo/`)
 - `references/rules.md`: the LNGVTY house rules
 - `references/styles.md`: the five styles, with exact sizes, positions, fonts and colors
 - `references/workflow.md`: commands, step by step, plus fixes for common problems
