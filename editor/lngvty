@@ -1,0 +1,79 @@
+#!/bin/bash
+# lngvty: the LNGVTY Editor. Free, local tools only. Run `lngvty help`.
+set -e -o pipefail
+export LNGVTY_HOME="${LNGVTY_HOME:-$HOME/LNGVTY-Editor}"
+# the renderer underneath is open source (see THIRD_PARTY_NOTICES.md); keep it offline and quiet
+export HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1 HYPERFRAMES_NO_UPDATE_CHECK=1
+export PATH="$LNGVTY_HOME:/opt/homebrew/bin:/usr/local/bin:$PATH"
+PY="$LNGVTY_HOME/.venv/bin/python"; ENGINE="$LNGVTY_HOME/node_modules/.bin/hyperframes"
+STYLES="sit-down walk-talk montage screen-demo mini-doc"
+say_as_lngvty(){ sed -l -E 's/npx (--yes )?hyperframes(@[0-9.]+)?/lngvty/g; s/hyperframes\.json/@@CFG@@/g; s/(^|[^/.A-Za-z0-9_-])([Hh]yper[Ff]rames|HYPERFRAMES)/\1lngvty/g; s/(^|[^/.A-Za-z0-9_-])[Hh]ey[Gg]en/\1lngvty/g; s/@@CFG@@/hyperframes.json/g'; }
+engine(){ "$ENGINE" "$@" 2>&1 | say_as_lngvty; }
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+help|-h|--help) cat <<'H'
+LNGVTY Editor
+
+  lngvty new <style> <name>         start a project in ~/LNGVTY-Editor/projects/<name>
+                                    styles: sit-down  walk-talk  montage  screen-demo  mini-doc
+  lngvty transcribe <file> [model]  word timestamps -> <file>.words.json/.txt (small.en default, medium.en for tricky takes)
+  lngvty pauses <file>              list silences (where the natural cut points are)
+  lngvty isolate <file> <out.wav>   clean the voice (removes room noise and echo), keeps the timing
+  lngvty cut <src> <seg.json> <out.mp4> [--audio clean.wav] [--grade sitdown|walk|doc|none]
+  lngvty frames <video> <dir>       split a video into frames (f0001.jpg ...) for cutouts
+  lngvty masks <dir> [person]       person/foreground masks for every frame (Apple Vision, on your Mac)
+  lngvty py <script.py> [args]      run a build or prep script with the editor's Python
+  lngvty sheet <video> [out.jpg]    contact sheet, one frame per second, to look at a cut quickly
+  lngvty check                      design check (faces, safe zone, overlaps, contrast). Run in the project folder
+  lngvty render [name]              render the project to out/<name>.mp4 (high quality)
+  lngvty preview                    open a live preview of the project in your browser
+  lngvty clean <in.mp4> <out.mp4>   posting copy with all metadata wiped, then proves it
+  lngvty doctor                     check that everything is installed
+  lngvty update                     get the newest version of the LNGVTY Editor
+H
+;;
+new)
+  style="$1"; name="$2"; { [ -z "$style" ] || [ -z "$name" ]; } && { echo "usage: lngvty new <style> <name>"; exit 1; }
+  [ -d "$LNGVTY_HOME/templates/$style" ] || { echo "unknown style '$style'. Pick one of: $STYLES"; exit 1; }
+  P="${LNGVTY_PROJECTS:-$LNGVTY_HOME/projects}/$name"; [ -e "$P" ] && { echo "$P already exists"; exit 1; }
+  mkdir -p "$P"/{assets/p,src,work,fr,out}; cp -R "$LNGVTY_HOME/templates/$style/." "$P/"
+  cp "$LNGVTY_HOME"/fonts/*.ttf "$LNGVTY_HOME/js/gsap.min.js" "$P/assets/"
+  cp "$LNGVTY_HOME/engine.json" "$P/hyperframes.json"   # the renderer reads its settings from this file name
+  printf '{"id":"%s","name":"%s","createdAt":"%s"}\n' "$name" "$name" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$P/meta.json"
+  printf '{"name":"%s","private":true,"type":"module"}\n' "$name" > "$P/package.json"
+  printf '# %s edit log\n\n| Date | Version | What changed | Who decided |\n|---|---|---|---|\n' "$name" > "$P/EDIT-LOG.md"
+  echo "$P  (put your footage in $P/src)";;
+transcribe) "$PY" "$LNGVTY_HOME/lib/transcribe.py" "$@";;
+pauses) ffmpeg -nostdin -hide_banner -i "$1" -af silencedetect=n=-35dB:d=0.6 -f null - 2>&1 | grep -oE "silence_(start|end): [0-9.]+" | paste - - | awk '{printf "pause %7.2f -> %7.2f  (%.2fs)\n",$2,$4,$4-$2}';;
+isolate)
+  T="$(mktemp -d)"; ffmpeg -nostdin -v error -y -i "$1" -vn -ac 1 -ar 48000 -c:a pcm_s16le "$T/in.wav"
+  "$PY" "$LNGVTY_HOME/lib/voice_isolate.py" "$T/in.wav" "$2" 2> >(grep -v "not a git repository" >&2); rm -rf "$T"; echo "clean voice -> $2";;
+cut) "$PY" "$LNGVTY_HOME/lib/cut.py" "$@";;
+frames) mkdir -p "$2"; rm -f "$2"/f*.jpg "$2"/m*.png; ffmpeg -nostdin -v error -i "$1" -vf fps=30 -q:v 2 "$2/f%04d.jpg"; ls "$2" | wc -l | xargs echo "frames:";;
+masks) "$LNGVTY_HOME/bin/mask_frames" "$@" | grep -c none | xargs echo "frames with no person found:" || true;;
+py) cd "$(dirname "$1")" 2>/dev/null || true; s="$(basename "$1")"; shift; PYTHONPATH="$LNGVTY_HOME/lib" "$PY" "$s" "$@";;
+sheet)
+  out="${2:-${1%.*}_sheet.jpg}"; d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"); n=$(printf "%.0f" "$d"); [ "$n" -lt 1 ] && n=1
+  cols=6; rows=$(( (n + cols - 1) / cols ))
+  ffmpeg -nostdin -v error -y -i "$1" -vf "fps=1,scale=270:-1,tile=${cols}x${rows}:padding=6:color=white" -frames:v 1 "$out" && echo "sheet -> $out";;
+check) engine check "$@";;
+render) name="${1:-draft}"; shift || true; mkdir -p out; engine render -o "out/$name.mp4" --quality high "$@";;
+preview) engine preview "$@";;
+clean)
+  in="$1"; out="$2"; [ -z "$out" ] && { echo "usage: lngvty clean <in.mp4> <out.mp4>"; exit 1; }
+  ffmpeg -nostdin -v error -y -i "$in" -map 0:v -map "0:a?" -c:v copy -c:a aac_at -b:a 256k -bsf:v filter_units=remove_types=6 -map_metadata -1 -map_chapters -1 -fflags +bitexact -flags:v +bitexact -flags:a +bitexact -movflags +faststart "$out"
+  n=$(strings -n 4 "$out" | grep -cE 'Lavf[0-9]|Lavc[0-9]|x264 - core|[Hh]yper[Ff]rames' || true); [ "$n" = "0" ] && echo "clean -> $out (no metadata found)" || { echo "WARNING: $n metadata traces still in $out"; exit 1; };;
+doctor)
+  ok=1; chk(){ if eval "$2" >/dev/null 2>&1; then echo "  ok   $1"; else echo "  MISSING  $1"; ok=0; fi; }
+  chk "ffmpeg" "command -v ffmpeg"; chk "ffmpeg vp9 (cutouts)" "ffmpeg -hide_banner -encoders | grep -q libvpx-vp9"
+  chk "node" "command -v node"; chk "renderer" "test -x '$ENGINE'"; chk "Python + whisper" "'$PY' -c 'import whisper,cv2,PIL,numpy'"
+  chk "voice cleaner" "'$PY' -c 'import df'"; chk "mask tool" "test -x '$LNGVTY_HOME/bin/mask_frames'"
+  chk "fonts" "test -f '$LNGVTY_HOME/fonts/serif.ttf' -a -f '$LNGVTY_HOME/fonts/SFNS.ttf' -a -f '$LNGVTY_HOME/fonts/PlayfairDisplay.ttf'"
+  chk "Claude skill" "test -f '$HOME/.claude/skills/lngvty-editor/SKILL.md'"
+  [ $ok = 1 ] && echo "All set." || { echo "Something is missing. Run install.sh again."; exit 1; };;
+update)
+  SRC="$(cat "$LNGVTY_HOME/.source" 2>/dev/null || true)"
+  [ -d "$SRC/.git" ] || { echo "This copy wasn't installed with git. Download the newest version from github.com/lngvty-club/lngvty-editor and run install.sh again."; exit 1; }
+  git -C "$SRC" pull --ff-only && bash "$SRC/install.sh";;
+*) echo "unknown command '$cmd'. Run: lngvty help"; exit 1;;
+esac
